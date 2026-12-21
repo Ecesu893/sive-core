@@ -352,28 +352,22 @@ class _BridgeScreenState extends State<BridgeScreen> {
           final connection = _connectionCard();
           final voice = _voiceCard();
           final output = _outputCard();
-
-          final counter = Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              'Doğru: ${_judgements.where((e) => e).length}   Yanlış: ${_judgements.where((e) => !e).length}   Son: ${_judgements.isEmpty ? "-" : (_judgements.last ? "Doğru" : "Yanlış")}',
-            ),
-          );
-          if (c.maxWidth > 900) {
+         if (c.maxWidth > 900) {
             return SingleChildScrollView(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(child: Column(children: [connection, voice])),
                   const SizedBox(width: 12),
-                  Expanded(child: Column(children: [counter, output])),
+                  Expanded(child: Column(children: [output])),
                 ],
               ),
             );
           }
           return SingleChildScrollView(
-            child: Column(children: [connection, voice, counter, output]),
+            child: Column(children: [connection, voice, output]),
           );
+
         }),
       ),
     );
@@ -547,12 +541,7 @@ class _BridgeScreenState extends State<BridgeScreen> {
     final r = _result;
     return _card(
       title: 'Model ve Lehçe Çıktısı',
-      trailing: r == null
-          ? null
-          : _Badge(
-              text: r.status == 'ok' ? 'OK • BAŞARILI' : r.status.toUpperCase(),
-              color: r.status == 'ok' ? Colors.green : Colors.orange,
-            ),
+      trailing: null,
       children: [
         if (_error != null)
           Container(
