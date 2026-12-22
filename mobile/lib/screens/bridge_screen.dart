@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/app_settings.dart';
 import '../models/bridge_response.dart';
 import '../services/api_service.dart';
@@ -101,7 +103,108 @@ class _BridgeScreenState extends State<BridgeScreen> {
 
   _checkHealth();
 } 
+  Future<void> _sendFeedback() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final nameCtrl =
+        TextEditingController(text: prefs.getString('feedback_name') ?? '');
+    final noteCtrl = TextEditingController();
+    final r = _result;
+    String v(String? s) => (s == null || s.isEmpty) ? '-' : s;
+    final lastJudge = _judgements.isEmpty
+        ? 'Henüz değerlendirilmedi'
+        : (_judgements.last ? 'Doğru' : 'Yanlış');
+    final info = 'Son değerlendirme: $lastJudge\n'
+        'Yön: ${v(r?.direction)}\n'
+        'Söylenen (transkript): ${v(r?.rawText)}\n'
+        'Dönüştürülen: ${v(r?.convertedText)}';
+    bool consent = false;
 
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Geri Bildirim'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Adın'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: noteCtrl,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Düşüncen, önerin ya da hata',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Mesajınla birlikte gönderilecek bilgiler:',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(info, style: const TextStyle(fontSize: 12)),
+                CheckboxListTile(
+                  value: consent,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text(
+                    'Yukarıdaki bilgilerin sivecore369@gmail.com adresine e-posta ile gönderilmesine izin veriyorum.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  onChanged: (val) => setD(() => consent = val ?? false),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: consent ? () => Navigator.pop(ctx, true) : null,
+              child: const Text('Gönder'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+
+    final name =
+        nameCtrl.text.trim().isEmpty ? 'İsimsiz' : nameCtrl.text.trim();
+    await prefs.setString('feedback_name', name);
+    final note = noteCtrl.text.trim().isEmpty ? '-' : noteCtrl.text.trim();
+    final body = 'İsim: $name\n\nMesaj:\n$note\n\n'
+        '--- Otomatik eklenen bilgiler ---\n$info';
+    final uri = Uri.parse(
+      'mailto:sivecore369@gmail.com'
+      '?subject=${Uri.encodeComponent('Şive Köprüsü geri bildirim')}'
+      '&body=${Uri.encodeComponent(body)}',
+    );
+
+    var opened = false;
+    try {
+      opened = await launchUrl(uri);
+    } catch (_) {}
+    if (opened) return;
+
+    await Clipboard.setData(ClipboardData(text: body));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Mail uygulaması açılamadı. Metin kopyalandı, sivecore369@gmail.com adresine gönderebilirsin.',
+        ),
+      ),
+    );
+  }
 Future<void> _openSettings() async {
   final s = await showSettingsDialog(context, _s);
   if (s != null) await _applySettings(s);
@@ -349,7 +452,11 @@ Future<void> _openSettings() async {
                 ? Colors.teal
                 : (_healthy == true ? Colors.green : Colors.redAccent),
           ),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _checkHealth),
+                   IconButton(icon: const Icon(Icons.refresh), onPressed: _checkHealth),
+          IconButton(
+              icon: const Icon(Icons.feedback_outlined),
+              tooltip: 'Geri bildirim',
+              onPressed: _sendFeedback),
           IconButton(
               icon: const Icon(Icons.settings), onPressed: _openSettings),
           const SizedBox(width: 8),
