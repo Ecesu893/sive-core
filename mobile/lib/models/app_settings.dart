@@ -1,3 +1,6 @@
+
+import '../theme/app_theme.dart';
+
 enum Direction { lehceToStandart, standartToLehce }
 
 extension DirectionX on Direction {
@@ -15,6 +18,7 @@ class AppSettings {
   String baseUrl;
   String lehce;
   Direction direction;
+  AppTheme theme;
   int healthTimeoutSec;
   int uploadTimeoutSec;
   int sampleRate;
@@ -33,9 +37,10 @@ class AppSettings {
 
   AppSettings({
     this.mockMode = false,
-    this.baseUrl = 'http://127.0.0.1:8000',
+    this.baseUrl = 'http://10.81.14.216:8000',
     this.lehce = 'Karadeniz (Trabzon / Rize)',
     this.direction = Direction.lehceToStandart,
+    this.theme = AppTheme.original,
     this.healthTimeoutSec = 5,
     this.uploadTimeoutSec = 45,
     this.sampleRate = 16000,
@@ -58,6 +63,7 @@ class AppSettings {
         baseUrl: baseUrl,
         lehce: lehce,
         direction: direction,
+        theme: theme,
         healthTimeoutSec: healthTimeoutSec,
         uploadTimeoutSec: uploadTimeoutSec,
         sampleRate: sampleRate,

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/app_settings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../main.dart';
+import '../theme/app_theme.dart';
 
 Future<AppSettings?> showSettingsDialog(
     BuildContext context, AppSettings current) {
@@ -15,6 +18,23 @@ Future<AppSettings?> showSettingsDialog(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                DropdownButtonFormField<AppTheme>(
+                  initialValue: appThemeNotifier.value,
+                  decoration: const InputDecoration(labelText: 'Tema'),
+                  items: AppTheme.values
+                      .map((t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(t.label),
+                          ))
+                      .toList(),
+                  onChanged: (t) async {
+                    if (t == null) return;
+                    appThemeNotifier.value = t;
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString('app_theme', t.name);
+                  },
+                ),
+                const Divider(),
                 _slider('Sağlık kontrolü (sn)', s.healthTimeoutSec.toDouble(),
                     1, 15, (v) => setD(() => s.healthTimeoutSec = v.round())),
                 _slider('Ses yükleme (sn)', s.uploadTimeoutSec.toDouble(), 10,

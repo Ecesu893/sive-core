@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/app_settings.dart';
 import '../models/bridge_response.dart';
 import '../services/api_service.dart';
@@ -42,11 +43,24 @@ class _BridgeScreenState extends State<BridgeScreen> {
   DateTime? _segmentStart;
   DateTime? _speechStart;
   DateTime? _silenceSince;
-
   @override
   void initState() {
     super.initState();
+    _loadSavedBaseUrl();
+  }
+
+  Future<void> _loadSavedBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedUrl = prefs.getString('base_url');
+
+    if (!mounted) return;
+
+    if (savedUrl != null && savedUrl.trim().isNotEmpty) {
+      _s.baseUrl = savedUrl.trim();
+    }
+
     _urlCtrl.text = _s.baseUrl;
+    _api = ApiService(_s);
     _checkHealth();
   }
 
@@ -75,20 +89,24 @@ class _BridgeScreenState extends State<BridgeScreen> {
     if (mounted) setState(() => _healthy = ok);
   }
 
-  void _applySettings(AppSettings s) {
-    setState(() {
-      _s = s;
-      _api = ApiService(_s);
-      _urlCtrl.text = _s.baseUrl;
-    });
-    _checkHealth();
-  }
+ Future<void> _applySettings(AppSettings s) async {
+  setState(() {
+    _s = s;
+    _api = ApiService(_s);
+    _urlCtrl.text = _s.baseUrl;
+  });
 
-  Future<void> _openSettings() async {
-    final s = await showSettingsDialog(context, _s);
-    if (s != null) _applySettings(s);
-  }
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString('base_url', _s.baseUrl);
 
+  _checkHealth();
+} 
+
+Future<void> _openSettings() async {
+  final s = await showSettingsDialog(context, _s);
+  if (s != null) await _applySettings(s);
+}
+  
   // ---------- Mikrofon ve VAD ----------
 
   Future<void> _toggleMic() async {
@@ -421,10 +439,10 @@ class _BridgeScreenState extends State<BridgeScreen> {
             labelText: 'Base URL',
             prefixIcon: Icon(Icons.link),
           ),
-          onSubmitted: (v) {
-            _s.baseUrl = v.trim();
-            _applySettings(_s);
-          },
+           onSubmitted: (v) async {
+             _s.baseUrl = v.trim();
+             await _applySettings(_s);
+},
         ),
         const SizedBox(height: 12),
         InputDecorator(
